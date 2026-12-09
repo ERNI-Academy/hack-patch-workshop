@@ -2,3 +2,7 @@ __pycache__
 venv/
 .git/
 .env
+# No hacen falta en la imagen.
+*.pptx
+.github/
+.hallmark/
