@@ -1,9 +1,8 @@
-name: Imagen de contenedor
+name: Container image
 
-# Construye la imagen del taller. Las pull requests solo la construyen; main
-# también la publica en GitHub Container Registry, con el SHA completo del commit
-# como etiqueta. El análisis de vulnerabilidades solo informa: la aplicación es
-# vulnerable a propósito.
+# Builds the workshop image. Pull requests only build it; main also pushes it to
+# GitHub Container Registry, tagged with the full commit SHA. The vulnerability
+# scan only reports: the app is vulnerable on purpose.
 on:
   push:
     branches: [main]
@@ -33,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # GHCR solo acepta nombres en minúsculas, y el propietario puede tener mayúsculas (ERNI-Academy).
+      # GHCR only accepts lowercase names, and the owner may have capitals (ERNI-Academy).
       - name: Image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hack-patch-workshop" >> "$GITHUB_ENV"
 
@@ -45,7 +44,7 @@ jobs:
             --tag "${IMAGE}:${GITHUB_SHA}" \
             .
 
-      - name: Scan for vulnerabilities (informativo)
+      - name: Scan for vulnerabilities (report only)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image

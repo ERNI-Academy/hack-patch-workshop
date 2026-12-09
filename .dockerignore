@@ -2,7 +2,7 @@ __pycache__
 venv/
 .git/
 .env
-# No hacen falta en la imagen.
+# Not needed in the image.
 *.pptx
 .github/
 .hallmark/
