@@ -1,0 +1,65 @@
+name: Reset workshop
+
+# Restarts a team's workshop app on Azure Container Apps, which replaces its
+# container with a fresh copy of the image: everything the team changed is gone.
+# Use it when an attendee has broken an app beyond repair. An app that's asleep
+# (no requests for an hour) already starts fresh on its next request.
+#
+# Signs in through GitHub's OIDC, from main only, as an identity that can only
+# read and restart the workshop apps (ERNI-Academy/infra, infra/azure/workshops).
+# The repository variables AZURE_CLIENT_ID, AZURE_TENANT_ID and
+# AZURE_SUBSCRIPTION_ID come from that stack's `reset_workflow_variables` output.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App to reset
+        type: choice
+        options:
+          - tebasaenterar1
+          - tebasaenterar2
+          - tebasaenterar3
+          - tebasaenterar4
+          - tebasaenterar5
+          - all
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: reset-workshop
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-workshops
+  API_VERSION: "2024-03-01"
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sign in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Restart
+        env:
+          APP: ${{ inputs.app }}
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          case "$APP" in
+            all) apps="tebasaenterar1 tebasaenterar2 tebasaenterar3 tebasaenterar4 tebasaenterar5" ;;
+            tebasaenterar[1-5]) apps="$APP" ;;
+            *) echo "Unknown app: $APP"; exit 1 ;;
+          esac
+          base="https://management.azure.com/subscriptions/${SUBSCRIPTION_ID}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.App/containerApps"
+          for app in $apps; do
+            revision=$(az rest --method get --url "${base}/${app}/revisions?api-version=${API_VERSION}" \
+              --query "value[?properties.active].name | [0]" -o tsv)
+            az rest --method post --url "${base}/${app}/revisions/${revision}/restart?api-version=${API_VERSION}"
+            echo "Reset ${app} (revision ${revision})" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
